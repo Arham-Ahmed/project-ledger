@@ -1,24 +1,36 @@
-import test from "node:test";
+import nodeTest from "node:test";
+import { registerTempRoot, testWithTempCleanup } from "./helpers/temp-cleanup.mjs";
+const test = testWithTempCleanup(nodeTest);
+function spawnSync(command, args, options = {}) {
+  return nodeSpawnSync(command, args, { timeout: 30_000, ...options });
+}
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync as nodeSpawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = path.join(PKG, "bin/project-ledger.js");
 
+function mkTemp(prefix) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  registerTempRoot(dir);
+  return dir;
+}
+
 function run(args, cwd) {
   return spawnSync(process.execPath, [BIN, ...args], {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, LEDGER_PKG_ROOT: PKG },
+    env: { ...process.env, LEDGER_PKG_ROOT: PKG, LEDGER_TEST_LINK_DEPS: "1" },
+    timeout: 30_000,
   });
 }
 
 test("auto dry-run plans sources_only without writing", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-auto-"));
+  const dir = mkTemp("ledger-auto-");
   assert.equal(run(["init", "--name", "auto"], dir).status, 0);
   const sow = path.join(dir, "docs/product/sources/sow/Smart Basket.md");
   fs.writeFileSync(sow, "# Smart Basket\n\nBuild a cart.\n");
@@ -32,7 +44,7 @@ test("auto dry-run plans sources_only without writing", () => {
 });
 
 test("auto --yes formalizes from sources without rewriting originals", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-auto-"));
+  const dir = mkTemp("ledger-auto-");
   assert.equal(run(["init", "--name", "autoyes"], dir).status, 0);
   const sowSrc = path.join(dir, "docs/product/sources/sow/Smart Basket.md");
   const original = "# Smart Basket\n\nBuild a cart.\n";
@@ -52,7 +64,7 @@ test("auto --yes formalizes from sources without rewriting originals", () => {
 });
 
 test("auto blockers when bootstrapped with no sources", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-auto-"));
+  const dir = mkTemp("ledger-auto-");
   assert.equal(run(["init", "--name", "empty"], dir).status, 0);
   const bin = path.join(dir, "scripts/ledger.mjs");
   const out = spawnSync(process.execPath, [bin, "auto"], { cwd: dir, encoding: "utf8" });
@@ -61,7 +73,7 @@ test("auto blockers when bootstrapped with no sources", () => {
 });
 
 test("style tooling advisory appears in doctor", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-style-"));
+  const dir = mkTemp("ledger-style-");
   assert.equal(run(["init", "--name", "style"], dir).status, 0);
   const bin = path.join(dir, "scripts/ledger.mjs");
   const doc = spawnSync(process.execPath, [bin, "doctor"], {

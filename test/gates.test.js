@@ -1,24 +1,36 @@
-import test from "node:test";
+import nodeTest from "node:test";
+import { registerTempRoot, testWithTempCleanup } from "./helpers/temp-cleanup.mjs";
+const test = testWithTempCleanup(nodeTest);
+function spawnSync(command, args, options = {}) {
+  return nodeSpawnSync(command, args, { timeout: 30_000, ...options });
+}
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawnSync as nodeSpawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = path.join(PKG, "bin/project-ledger.js");
 
+function mkTemp(prefix) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  registerTempRoot(dir);
+  return dir;
+}
+
 function run(args, cwd) {
   return spawnSync(process.execPath, [BIN, ...args], {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, LEDGER_PKG_ROOT: PKG },
+    env: { ...process.env, LEDGER_PKG_ROOT: PKG, LEDGER_TEST_LINK_DEPS: "1" },
+    timeout: 30_000,
   });
 }
 
 function setupTaskRepo() {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-gates-"));
+  const dir = mkTemp("ledger-gates-");
   assert.equal(run(["init", "--name", "gates"], dir).status, 0);
   const bin = path.join(dir, "scripts/ledger.mjs");
   const runLocal = (args) => spawnSync(process.execPath, [bin, ...args], { cwd: dir, encoding: "utf8" });
@@ -146,7 +158,7 @@ test("spec revise preserves old revision; historical pin remains", () => {
 });
 
 test("empty task.files blocks done even with pass evidence", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-gates-"));
+  const dir = mkTemp("ledger-gates-");
   assert.equal(run(["init", "--name", "emptyfiles"], dir).status, 0);
   const bin = path.join(dir, "scripts/ledger.mjs");
   const runLocal = (args) => spawnSync(process.execPath, [bin, ...args], { cwd: dir, encoding: "utf8" });
@@ -212,7 +224,7 @@ test("postflight fails on drift; passes when files covered", () => {
 });
 
 test("doctor fails without pre-commit in git repo; hooks install fixes", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-doc-"));
+  const dir = mkTemp("ledger-doc-");
   assert.equal(run(["init", "--name", "dochook", "--no-hooks"], dir).status, 0);
   spawnSync("git", ["init"], { cwd: dir, encoding: "utf8" });
   const bin = path.join(dir, "scripts/ledger.mjs");
@@ -234,7 +246,7 @@ test("doctor fails without pre-commit in git repo; hooks install fixes", () => {
 });
 
 test("stop hook hard-fails by default; LEDGER_STRICT=0 softens", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ledger-strict-"));
+  const dir = mkTemp("ledger-strict-");
   assert.equal(run(["init", "--name", "strict"], dir).status, 0);
   // break validate
   fs.unlinkSync(path.join(dir, "AGENTS.md"));
