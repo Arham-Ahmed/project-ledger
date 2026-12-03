@@ -1,6 +1,6 @@
 {
   "name": "project-ledger",
-  "version": "0.14.0",
+  "version": "1.0.0",
   "description": "Git-native Project Ledger — auto formalize, postflight, strict hooks, best-path agent UX.",
   "type": "module",
   "bin": {
@@ -11,14 +11,26 @@
     "bin",
     "src",
     "scaffold",
+    "docs",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE",
+    "scripts"
   ],
   "scripts": {
     "ledger": "node bin/project-ledger.js",
-    "test": "node --test test/*.test.js",
-    "pack:local": "npm pack"
+    "verify-release": "node scripts/verify-release-package.mjs",
+    "verify-package-install": "node scripts/verify-package-install.mjs",
+    "test": "node --test test/*.test.js test/helpers/temp-cleanup.test.js",
+    "test-one": "node --test",
+    "prefetch-remote-refs": "node scripts/prefetch-remote-contract-refs.mjs",
+    "benchmark-current-repository": "node scripts/benchmark-current-repository.mjs",
+    "benchmark-independent-repositories": "node scripts/benchmark-independent-repositories.mjs",
+    "pack:local": "npm pack",
+    "benchmark:intelligence": "node scripts/benchmark-intelligence.mjs",
+    "benchmark-intelligence": "node scripts/benchmark-intelligence.mjs",
+    "benchmark:intelligence:matrix": "node scripts/benchmark-intelligence-matrix.mjs",
+    "benchmark-intelligence-matrix": "node scripts/benchmark-intelligence-matrix.mjs"
   },
   "keywords": [
     "project-ledger",
@@ -41,5 +53,12 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/arhamahmed-tech/project-ledger.git"
+  },
+  "dependencies": {
+    "@2h2d/tree-sitter-wasms": "^0.2.2",
+    "node-sql-parser": "^5.4.0",
+    "typescript": "^5.9.3",
+    "web-tree-sitter": "^0.27.2",
+    "yaml": "^2.9.1"
   }
 }

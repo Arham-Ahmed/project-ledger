@@ -16,3 +16,17 @@ coverage/
 /.cursor/
 /.claude/
 /.github/
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+.ssh/
+.aws/
+credentials
+private_key
+id_rsa
+*.pem
+*.key
+
+PROJECT_LEDGER_AGENT_HANDOFF.md

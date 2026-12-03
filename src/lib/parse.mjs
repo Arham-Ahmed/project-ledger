@@ -219,19 +219,31 @@ export function hashEvent(ev) {
 
 /** Append audit event with prev_hash → event_hash chain. */
 export function appendAuditEvent(partial) {
-  const prev = events();
-  const last = prev[prev.length - 1];
-  const ev = {
-    id: nextEventId(),
-    timestamp: new Date().toISOString(),
-    ...partial,
-  };
-  if (last) {
-    ev.prev_hash = last.event_hash || hashEvent(last);
+  const lockPath = abs(".audit/.events.lock");
+  fs.mkdirSync(abs(".audit"), { recursive: true });
+  let lockFd;
+  try {
+    lockFd = fs.openSync(lockPath, "wx", 0o600);
+  } catch (error) {
+    if (error.code === "EEXIST") throw new Error("AUDIT_LOCKED: another Ledger process is appending an audit event; inspect .audit/.events.lock before removing it");
+    throw error;
   }
-  ev.event_hash = hashEvent(ev);
-  append(".audit/events.jsonl", JSON.stringify(ev));
-  return ev;
+  try {
+    fs.writeSync(lockFd, JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() }));
+    const prev = events();
+    const last = prev[prev.length - 1];
+    const ev = {
+      id: nextEventId(),
+      timestamp: new Date().toISOString(),
+      ...partial,
+    };
+    if (last) ev.prev_hash = last.event_hash || hashEvent(last);
+    ev.event_hash = hashEvent(ev);
+    append(".audit/events.jsonl", JSON.stringify(ev));
+    return ev;
+  } finally {
+    try { fs.closeSync(lockFd); } finally { try { fs.unlinkSync(lockPath); } catch {} }
+  }
 }
 
 export function appendAgentTrace(entry) {
